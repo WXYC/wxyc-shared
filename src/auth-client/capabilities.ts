@@ -4,17 +4,26 @@ import type { WXYCRole } from "./roles.js";
  * Cross-cutting capabilities that can be granted to any user.
  * These are independent of the DJ role hierarchy.
  */
-export const CAPABILITIES = ["editor", "webmaster", "reviews_beta"] as const;
+export const CAPABILITIES = ["editor", "webmaster", "reviews_beta", "archive_admin"] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
+
+/** Screen labels for each capability. Total, so a new capability cannot ship without one. */
+export const CAPABILITY_LABELS: Record<Capability, string> = {
+  editor: "Editor",
+  webmaster: "Webmaster",
+  reviews_beta: "Reviews beta",
+  archive_admin: "Archive admin",
+};
 
 /**
  * Policy as data: who can assign which capabilities.
  *
  * Delegation chain:
- *   StationManager -> can assign webmaster, editor or reviews_beta
- *   MusicDirector -> can assign reviews_beta only (no capability delegates it)
+ *   StationManager -> can assign webmaster, editor, reviews_beta or archive_admin
+ *   MusicDirector -> can assign reviews_beta only
  *   Webmaster (capability) -> can assign editor only
+ *   No capability delegates webmaster, reviews_beta or archive_admin.
  */
 export const CAPABILITY_ASSIGNERS: Record<
   Capability,
@@ -30,6 +39,10 @@ export const CAPABILITY_ASSIGNERS: Record<
   },
   reviews_beta: {
     roles: ["musicDirector", "stationManager"],
+    capabilities: [],
+  },
+  archive_admin: {
+    roles: ["stationManager"],
     capabilities: [],
   },
 } as const;
