@@ -9,7 +9,7 @@ export const CAPABILITIES = ["editor", "webmaster", "reviews_beta", "archive_adm
 export type Capability = (typeof CAPABILITIES)[number];
 
 /** Screen labels for each capability. Total, so a new capability cannot ship without one. */
-export const CAPABILITY_LABELS: Record<Capability, string> = {
+export const CAPABILITY_LABELS: Readonly<Record<Capability, string>> = {
   editor: "Editor",
   webmaster: "Webmaster",
   reviews_beta: "Reviews beta",
