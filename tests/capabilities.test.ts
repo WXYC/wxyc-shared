@@ -36,6 +36,14 @@ describe("CAPABILITY_LABELS", () => {
       expect(label).not.toMatch(/supervisor/i);
     }
   });
+
+  it("is read-only at the type level", () => {
+    const assignLabel = () => {
+      // @ts-expect-error CAPABILITY_LABELS is Readonly, so a consumer cannot rename a label for every importer.
+      CAPABILITY_LABELS.archive_admin = "Renamed";
+    };
+    expect(assignLabel).toBeTypeOf("function");
+  });
 });
 
 describe("hasCapability", () => {
