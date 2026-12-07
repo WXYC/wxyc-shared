@@ -8549,10 +8549,24 @@ describe('OpenAPI Specification', () => {
       //   - status literals are still exactly "pending" | "approved" |
       //     "denied", and `user_code` still appears 8 times.
       // The vitest peer range is unchanged (^2 || ^3 || ^4 || ^5).
+      //
+      // Re-verified 2026-12-07 for the 1.7.22→1.7.29 bump. Checksums first:
+      // schema.mjs, error-codes.mjs, device-authorization/index.mjs and
+      // index.d.mts, api/rate-limiter/index.mjs and plugins/bearer/index.mjs
+      // are byte-identical. Two files differ, and neither reaches this mirror:
+      //   - device-authorization/routes.mjs: the local unique-constraint
+      //     detector is replaced by core's `isUniqueViolation`, at the one
+      //     call site that already used it. No route, field, status literal or
+      //     error code changes.
+      //   - api/routes/session.mjs: revoke-session now answers
+      //     `{ status: false }` when the session still exists after the
+      //     delete. That route is not in api.yaml, and the /auth/token
+      //     roll-forward is untouched, so SET_AUTH_TOKEN_NEVER_ROTATES holds.
+      // The vitest peer range is unchanged (^2 || ^3 || ^4 || ^5).
       const ba = JSON.parse(
         readFileSync(join(__dirname, '..', 'node_modules', 'better-auth', 'package.json'), 'utf-8')
       ) as { version: string };
-      expect(ba.version).toBe('1.7.22');
+      expect(ba.version).toBe('1.7.29');
     });
   });
   describe('Song like tallies (POST /likes/tally)', () => {
