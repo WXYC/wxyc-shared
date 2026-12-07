@@ -8514,10 +8514,45 @@ describe('OpenAPI Specification', () => {
       // 1.7.4 also widens the vitest peer range to admit ^5.0.0, which 1.7.1
       // did not. That is what unblocks the vitest 5 dev-dependency bump; the
       // two have to land in this order or `npm install` fails to resolve.
+      //
+      // Re-verified 2026-12-06 for the 1.7.4→1.7.22 bump. Checksums first:
+      // every mirrored file differs, but for error-codes.mjs, schema.mjs and
+      // plugins/bearer/index.mjs the only delta is the bundler's region
+      // comments (`//#region src/…` became `// src/…`). With those lines
+      // stripped they are identical, so the 13 error codes, the nine
+      // deviceCode fields and the bearer plugin are unchanged. The real
+      // deltas, read line by line:
+      //   - device-authorization/routes.mjs: POST /device/token now answers
+      //     `invalid_client` (not `invalid_grant`) when the plugin's optional
+      //     `validateClient` callback rejects the client_id, and the declared
+      //     zod and OpenAPI enums gain `invalid_client`. The deployed auth
+      //     service configures no `validateClient`, and it runs 1.6.x, so
+      //     DeviceAuthTokenErrorCode above stays as it is. Add
+      //     `invalid_client` to it if the service ever sets `validateClient`
+      //     and runs 1.7.22 or later.
+      //   - The same file swaps `getSessionFromCtx` for
+      //     `getAuthoritativeSessionFromCtx` at the same 3 call sites
+      //     (verify, approve, deny). The new helper calls getSessionFromCtx
+      //     with the cookie cache disabled, so it still resolves a session
+      //     token, and #399's SessionBearerAuth-not-BearerAuth decision
+      //     stands. approve now re-reads the device-code row before acting:
+      //     a race fix, not a wire change.
+      //   - api/rate-limiter/index.mjs: the 429 now carries
+      //     `Content-Type: application/json`. The `{message}` body and
+      //     `X-Retry-After` are unchanged, and getDefaultSpecialRules() is
+      //     untouched, so AuthRateLimitedResponse still holds.
+      //   - api/routes/session.mjs: the /auth/token roll-forward is unchanged
+      //     (`updateSession(session.session.token, {expiresAt, updatedAt})`,
+      //     no `token: generateId`), so SET_AUTH_TOKEN_NEVER_ROTATES holds.
+      //     The other deltas clear the session cookie on revoke and record the
+      //     error cause: behavior for whoever runs better-auth.
+      //   - status literals are still exactly "pending" | "approved" |
+      //     "denied", and `user_code` still appears 8 times.
+      // The vitest peer range is unchanged (^2 || ^3 || ^4 || ^5).
       const ba = JSON.parse(
         readFileSync(join(__dirname, '..', 'node_modules', 'better-auth', 'package.json'), 'utf-8')
       ) as { version: string };
-      expect(ba.version).toBe('1.7.4');
+      expect(ba.version).toBe('1.7.22');
     });
   });
   describe('Song like tallies (POST /likes/tally)', () => {
