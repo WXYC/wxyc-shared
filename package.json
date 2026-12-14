@@ -90,7 +90,7 @@
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "bats": "^1.11.0",
-    "better-auth": "^1.7.29",
+    "better-auth": "^1.7.30",
     "openapi-typescript": "^7.13.0",
     "postgres": "^4.2.0",
     "tsup": "^9.0.0",
