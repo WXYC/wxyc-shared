@@ -12378,7 +12378,7 @@ describe('OpenAPI Specification', () => {
     it('says when it is true, which fallbacks leave it false, and that it holds for every page', () => {
       const description = flat(sch('LibraryQueryResponse').properties.closest_spelling.description);
       expect(description).toBe(
-        "True when no record matched the query as typed, in a name or in a track, and `results` holds the closest-spelling step's records instead. Absent or false otherwise, including when the rows came from the compilation-credit or metadata-lookup fallback steps (those rows carry `matched_via`), and when close spellings are listed after real song matches on the same page. Decided for the search as a whole, so it has the same value on every page.",
+        "True when no record matched the query as typed, in a name or in a track, and `results` holds the closest-spelling step's records. Records found through an artist's other name (`matched_via_alias`) do not count as a match here and may be listed with the closest spellings, before or after them. Absent or false otherwise, including when the rows came from the compilation-credit or metadata-lookup fallback steps (those rows carry `matched_via`), and when close spellings are listed after real song matches on the same page. Decided for the search as a whole, so it has the same value on every page.",
       );
     });
 
