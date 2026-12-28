@@ -229,7 +229,7 @@ describe('OpenAPI Specification', () => {
     // move filed the assertion under a ticket that didn't bump anything. It
     // lives here permanently now; update the literal, leave the location.
     it('pins info.version to the released contract version', () => {
-      expect(spec.info.version).toBe('12.22.0');
+      expect(spec.info.version).toBe('12.23.0');
     });
 
     it('says setting a citation withdraws a pending request on IntakeItemPatch (WXYC/Backend-Service#3383)', () => {
@@ -12362,6 +12362,28 @@ describe('OpenAPI Specification', () => {
     it('describes relevance ordering and the flag-off fallback', () => {
       expect(sort().description).toMatch(/exact name matches/);
       expect(sort().description).toMatch(/album asc/);
+    });
+  });
+
+  describe('LibraryQueryResponse closest_spelling (WXYC/wxyc-shared#801)', () => {
+    // Without the flag a client cannot tell closest-spelling guesses from real matches.
+    it('adds closest_spelling as an optional boolean', () => {
+      const s = sch('LibraryQueryResponse');
+      expect(s.properties.closest_spelling).toMatchObject({ type: 'boolean' });
+      expect(s.required).toEqual(['results', 'total', 'page', 'totalPages']);
+      // Same openapi-typescript `defaultNonNullable` trap as include_tracks.
+      expect(s.properties.closest_spelling).not.toHaveProperty('default');
+    });
+
+    it('says when it is true, which fallbacks leave it false, and that it holds for every page', () => {
+      const description = flat(sch('LibraryQueryResponse').properties.closest_spelling.description);
+      expect(description).toBe(
+        "True when no record matched the query as typed, in a name or in a track, and `results` holds the closest-spelling step's records instead. Absent or false otherwise, including when the rows came from the compilation-credit or metadata-lookup fallback steps (those rows carry `matched_via`), and when close spellings are listed after real song matches on the same page. Decided for the search as a whole, so it has the same value on every page.",
+      );
+    });
+
+    it('keeps the flag off the result rows', () => {
+      expect(propertyOf('AlbumSearchResult', 'closest_spelling')).toBeUndefined();
     });
   });
 
