@@ -229,7 +229,7 @@ describe('OpenAPI Specification', () => {
     // move filed the assertion under a ticket that didn't bump anything. It
     // lives here permanently now; update the literal, leave the location.
     it('pins info.version to the released contract version', () => {
-      expect(spec.info.version).toBe('12.23.0');
+      expect(spec.info.version).toBe('12.23.1');
     });
 
     it('says setting a citation withdraws a pending request on IntakeItemPatch (WXYC/Backend-Service#3383)', () => {
@@ -11886,6 +11886,10 @@ describe('OpenAPI Specification', () => {
       ['staff reaches music director or above', /`staff` means music director or above/],
       ['everyone means every account with DJ access', /`everyone` means every account with DJ access/],
       ['the DJ-access floor', 'An account without DJ access never sees a feature'],
+      [
+        'the QR-session role ceiling',
+        'A QR sign-in session (a token carrying `roleCeiling`) is judged at no more than that role, with no capabilities.',
+      ],
       ['why audience is returned beside can_see', /`audience` is returned beside `can_see`/],
       ['the caller-only response', /only the caller's own access, never who holds a capability/],
       ['the run-time change and per-page-load read', /can change at run time/],
