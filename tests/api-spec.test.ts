@@ -229,7 +229,7 @@ describe('OpenAPI Specification', () => {
     // move filed the assertion under a ticket that didn't bump anything. It
     // lives here permanently now; update the literal, leave the location.
     it('pins info.version to the released contract version', () => {
-      expect(spec.info.version).toBe('12.23.1');
+      expect(spec.info.version).toBe('12.24.0');
     });
 
     it('says setting a citation withdraws a pending request on IntakeItemPatch (WXYC/Backend-Service#3383)', () => {
@@ -11767,6 +11767,78 @@ describe('OpenAPI Specification', () => {
       });
       expect(o.responses?.['401']).toBeDefined();
       expect(flat(o.responses?.['403']?.description)).toContain('{message, reason}');
+    });
+  });
+
+  describe('finishing an ended show within 24 hours (WXYC/wxyc-shared#804)', () => {
+    it.each([
+      'FlowsheetCreateSongFromCatalog',
+      'FlowsheetCreateSongFreeform',
+      'FlowsheetCreateMessage',
+      'FlowsheetCreateSpotlight',
+    ])('%s takes an optional integer show_id that defaults to the open show', (name) => {
+      const showId = propertyOf(name, 'show_id') as Record<string, any> | undefined;
+      expect(showId?.type).toBe('integer');
+      expect(showId?.nullable).toBeUndefined();
+      expect(flat(showId?.description)).toContain('Omitted means the show that is open now');
+      expect(requiredKeysOf(name)).not.toContain('show_id');
+    });
+
+    it('gives ShowPlaylist an optional nullable editable_until that describes the show, not the caller', () => {
+      const editableUntil = propertyOf('ShowPlaylist', 'editable_until') as Record<string, any> | undefined;
+      expect(editableUntil).toMatchObject({ type: 'string', format: 'date-time', nullable: true });
+      expect(requiredKeysOf('ShowPlaylist')).not.toContain('editable_until');
+      const description = flat(editableUntil?.description);
+      expect(description).toContain('not of the caller');
+      expect(description).toContain('`show_djs`');
+      expect(description).toContain('Null while the show is open');
+    });
+
+    it.each([
+      ['/flowsheet', 'post'],
+      ['/flowsheet', 'patch'],
+      ['/flowsheet', 'delete'],
+      ['/flowsheet/play-order', 'patch'],
+    ] as Array<[string, string]>)('%s %s refuses with closed_show only once the 24 hours are over', (path, method) => {
+      expect(flat(operation(path, method).responses?.['403']?.description)).toMatch(
+        /`code: closed_show` — the .*show ended more than 24 hours ago.*lacks `flowsheet: manage`/,
+      );
+    });
+
+    it('counts every listed DJ once the show has ended, because ending it clears active', () => {
+      expect(flat((propertyOf('ShowPlaylist', 'editable_until') as { description?: string }).description)).toContain(
+        'whatever their `active` value',
+      );
+      expect(flat((propertyOf('ShowPlaylistDJ', 'active') as { description?: string }).description)).toContain(
+        'Ending the show sets it to `false` for every DJ',
+      );
+    });
+
+    it('tells clients, managers included, to check editable_until before naming an ended show', () => {
+      const description = flat(operation('/flowsheet', 'post').description);
+      expect(description).toMatch(/A server that predates `show_id` ignores it.*only when.*non-null `editable_until`.*managers included/);
+    });
+
+    it('refuses a breakpoint on an ended show, which has no field for the hour', () => {
+      expect(flat(operation('/flowsheet', 'post').responses?.['400']?.description)).toContain(
+        'a breakpoint is added to an ended show',
+      );
+    });
+
+    it('limits the not-on-the-show 400 to callers without flowsheet: manage when the show is named', () => {
+      const description = flat(operation('/flowsheet', 'post').responses?.['400']?.description);
+      expect(description).toContain('`show_id` names an open show the caller is not on and the caller lacks `flowsheet: manage`');
+      expect(description).toContain('no `show_id` is sent and the caller is not on the open show, managers included');
+    });
+
+    it('answers a show_id that names no show with 404', () => {
+      expect(responseSchema('/flowsheet', 'post', '404')).toEqual(ref('ApiErrorResponse'));
+    });
+
+    it('leaves the program and title edit closed to a DJ as soon as the show ends', () => {
+      const o = operation('/flowsheet/shows/{id}', 'patch');
+      expect(flat(o.description)).toContain('once the show has ended they get a 403 `closed_show`');
+      expect(flat(o.responses?.['403']?.description)).not.toContain('24 hours');
     });
   });
 
