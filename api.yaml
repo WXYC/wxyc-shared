@@ -13,7 +13,7 @@ info:
     host, `POST /api/v1/lookup` plus the nine other `/api/v1/*` operations). The
     `servers:` block below names only Backend, so without that marker
     reachability is not decidable from this document.
-  version: 12.23.1
+  version: 12.24.0
   contact:
     name: WXYC
     url: https://wxyc.org
@@ -951,6 +951,12 @@ components:
         - track_title
         - request_flag
       properties:
+        show_id:
+          type: integer
+          description: >-
+            Backend-Service `shows.id` of the show to add to, open or ended.
+            Omitted means the show that is open now. See `POST /flowsheet` for
+            who may add to an ended show, and for how long.
         album_id:
           type: integer
         track_title:
@@ -981,6 +987,12 @@ components:
         - track_title
         - request_flag
       properties:
+        show_id:
+          type: integer
+          description: >-
+            Backend-Service `shows.id` of the show to add to, open or ended.
+            Omitted means the show that is open now. See `POST /flowsheet` for
+            who may add to an ended show, and for how long.
         artist_name:
           type: string
         album_title:
@@ -1021,6 +1033,12 @@ components:
       required:
         - message
       properties:
+        show_id:
+          type: integer
+          description: >-
+            Backend-Service `shows.id` of the show to add to, open or ended.
+            Omitted means the show that is open now. See `POST /flowsheet` for
+            who may add to an ended show, and for how long.
         message:
           type: string
         entry_type:
@@ -1031,7 +1049,7 @@ components:
     FlowsheetCreateSpotlight:
       type: object
       description: >-
-        Adds a spotlight row to any open show, specialty or freeform. Rejected
+        Adds a spotlight row to a show, specialty or freeform. Rejected
         with 400 for an unknown `spotlight_role`, an empty or over-128
         `spotlight_name`, or any track field present.
       required:
@@ -1039,6 +1057,12 @@ components:
         - spotlight_role
         - spotlight_name
       properties:
+        show_id:
+          type: integer
+          description: >-
+            Backend-Service `shows.id` of the show to add to, open or ended.
+            Omitted means the show that is open now. See `POST /flowsheet` for
+            who may add to an ended show, and for how long.
         entry_type:
           type: string
           enum: [spotlight]
@@ -2032,7 +2056,8 @@ components:
           type: boolean
           description: >-
             `true` when the DJ's `show_djs` membership row is active, `false`
-            when the DJ left the show.
+            when the DJ left the show. Ending the show sets it to `false` for
+            every DJ on it, so on an ended show it does not say who left early.
 
     Show:
       type: object
@@ -2259,10 +2284,10 @@ components:
 
         The handler spreads the whole `shows` row, then adds the resolved
         specialty-show name, the show's DJs, the two neighbour ids and the
-        projected entries. Every property below is therefore always present on
-        the wire; the nullable ones carry `null`, they are not omitted. This
-        schema previously described a shape the route has not emitted for some
-        time: it declared `specialty_show` (emitted as `specialty_show_name`),
+        projected entries. Every required property below is therefore always
+        present on the wire; the nullable ones carry `null`, they are not
+        omitted. This schema previously described a shape the route has not
+        emitted for some time: it declared `specialty_show` (emitted as `specialty_show_name`),
         typed `entries` as the V1 `FlowsheetEntryResponse` (emitted as the V2
         discriminated union), declared no identifier at all, and omitted the
         six `shows` columns the spread ships.
@@ -2323,6 +2348,22 @@ components:
             `show_end` delivery was dropped and the column stayed null
             permanently. 2,813 of the ~2,814 null-`end_time` shows are legacy
             imports going back to 2006.
+        editable_until:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            When the DJs listed in `show_djs` stop being able to add, edit,
+            delete and reorder this show's entries: 24 hours after it ended.
+            Null while the show is open. This is a property of the show, not of
+            the caller, because this read is public: combine it with `show_djs`
+            to decide whether to offer the controls. Once the show has ended,
+            every DJ listed there counts, whatever their `active` value. Every
+            ended show carries a value, in the past once the window is over. A
+            caller with
+            `flowsheet: manage` is not bound by it. Do not compute the window
+            on the client. Optional so a server that predates it stays valid;
+            treat an ended show with no value here as not editable.
         primary_dj_id:
           type: string
           nullable: true
@@ -14412,6 +14453,27 @@ paths:
     post:
       x-wxyc-service: backend-service
       summary: Add entry to flowsheet
+      description: >-
+        Adds an entry to the show that is open now, or to the show named by
+        `show_id`.
+
+
+        Requires `flowsheet: write`. A DJ may add to a show they are on while
+        it is on the air, co-hosts included, and for 24 hours after it ends, so
+        a DJ whose show was ended by the next DJ's sign-on can still finish
+        typing it. A caller with `flowsheet: manage` may add to any show, open
+        or ended, by naming it in `show_id`.
+
+
+        An entry added to an ended show is placed after that show's last entry
+        and before its `show_end` marker. It never appears as the newest entry
+        of the show that is on the air.
+
+
+        A server that predates `show_id` ignores it and adds to the open show.
+        Name an ended show only when `GET /flowsheet/playlist` returned a
+        non-null `editable_until` for it, managers included: that field and
+        `show_id` ship together.
       requestBody:
         required: true
         content:
@@ -14433,8 +14495,13 @@ paths:
           description: >-
             The body is malformed. For a spotlight entry, that means an unknown
             `spotlight_role`, an empty or over-128 `spotlight_name`, or any
-            track field present. Clients should branch on the status, not on
-            the message text.
+            track field present. Also answered when no `show_id` is sent and no
+            show is open; when no `show_id` is sent and the caller is not on
+            the open show, managers included; when `show_id` names an open show
+            the caller is not on and the caller lacks `flowsheet: manage`; and
+            when a breakpoint is added to an ended show, because the body has
+            no field for the hour it would mark. Clients should branch on the
+            status, not on the message text.
           content:
             application/json:
               schema:
@@ -14443,11 +14510,20 @@ paths:
           description: No bearer token
         '403':
           description: >-
-            `code: spotlight_disabled` — a spotlight entry was sent while the
-            server flag is off. A 403 without that `code` is a different
+            Two coded denials. `code: spotlight_disabled` — a spotlight entry
+            was sent while the server flag is off.
+            `code: closed_show` — the named show ended more than 24 hours ago,
+            or has ended and the caller was not on it, and the caller lacks
+            `flowsheet: manage`. A 403 with neither `code` is a different
             denial: a caller missing the `flowsheet: write` permission gets a
             body of `{error}`, and a banned caller gets `{message, reason}`.
             Clients should branch on `code`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: No show has the given `show_id`.
           content:
             application/json:
               schema:
@@ -14472,8 +14548,9 @@ paths:
         '400':
           description: >-
             The caller lacks `flowsheet: manage` and is not on the show this
-            entry belongs to while it is on the air (a music director or station
-            manager may edit a row of any show, open or ended), the entry
+            entry belongs to while it is on the air (a DJ who was on a show may
+            still edit its rows for 24 hours after it ends, and a music director
+            or station manager may edit a row of any show, open or ended), the entry
             belongs to no show (refused for every caller, managers included), or
             the request is malformed. For a spotlight edit, malformed means an unknown `spotlight_role`, an empty or over-128
             `spotlight_name`, spotlight fields on a track row, or track fields
@@ -14489,7 +14566,8 @@ paths:
           description: >-
             Two coded denials. `code: spotlight_disabled` — the request sets
             `spotlight_role` or `spotlight_name` while the server flag is off.
-            `code: closed_show` — the row's show has ended and the caller lacks
+            `code: closed_show` — the row's show ended more than 24 hours ago,
+            or has ended and the caller was not on it, and the caller lacks
             `flowsheet: manage`; a row of an open show the caller is not on
             stays a 400. When both apply, such as a spotlight edit on an ended
             show by a non-manager while the flag is off, `spotlight_disabled`
@@ -14527,8 +14605,9 @@ paths:
         '400':
           description: >-
             The caller lacks `flowsheet: manage` and is not on the show this
-            entry belongs to while it is on the air (a music director or station
-            manager may edit a row of any show, open or ended), the entry
+            entry belongs to while it is on the air (a DJ who was on a show may
+            still edit its rows for 24 hours after it ends, and a music director
+            or station manager may edit a row of any show, open or ended), the entry
             belongs to no show (refused for every caller, managers included), or
             the request is malformed. Clients should branch on the status, not
             on the message text.
@@ -14540,7 +14619,8 @@ paths:
           description: No bearer token
         '403':
           description: >-
-            `code: closed_show` — the row's show has ended and the caller lacks
+            `code: closed_show` — the row's show ended more than 24 hours ago,
+            or has ended and the caller was not on it, and the caller lacks
             `flowsheet: manage`. A row of an open show the caller is not on
             stays a 400. A 403 without that `code` is a different denial: a
             caller missing the `flowsheet: write` permission gets a body of
@@ -15171,8 +15251,9 @@ paths:
         '400':
           description: >-
             The caller lacks `flowsheet: manage` and is not on the show this
-            entry belongs to while it is on the air (a music director or station
-            manager may edit a row of any show, open or ended), the entry
+            entry belongs to while it is on the air (a DJ who was on a show may
+            still edit its rows for 24 hours after it ends, and a music director
+            or station manager may edit a row of any show, open or ended), the entry
             belongs to no show (refused for every caller, managers included), or
             the request is malformed. Clients should branch on the status, not
             on the message text.
@@ -15184,7 +15265,8 @@ paths:
           description: No bearer token
         '403':
           description: >-
-            `code: closed_show` — the row's show has ended and the caller lacks
+            `code: closed_show` — the row's show ended more than 24 hours ago,
+            or has ended and the caller was not on it, and the caller lacks
             `flowsheet: manage`. A row of an open show the caller is not on
             stays a 400. A 403 without that `code` is a different denial: a
             caller missing the `flowsheet: write` permission gets a body of
