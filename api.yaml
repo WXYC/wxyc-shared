@@ -13,7 +13,7 @@ info:
     host, `POST /api/v1/lookup` plus the nine other `/api/v1/*` operations). The
     `servers:` block below names only Backend, so without that marker
     reachability is not decidable from this document.
-  version: 12.24.0
+  version: 12.25.0
   contact:
     name: WXYC
     url: https://wxyc.org
@@ -1328,6 +1328,40 @@ components:
             and when close spellings are listed after real song matches on the
             same page. Decided for the search as a whole, so it has the same
             value on every page.
+
+    LibrarySearchExamplesResponse:
+      type: object
+      required:
+        - date
+        - examples
+      properties:
+        date:
+          type: string
+          format: date
+          description: >-
+            The station day the set belongs to. It changes at 6:00 AM
+            America/New_York.
+        examples:
+          type: object
+          description: >-
+            One example search per line. A line with no good pick is absent, and
+            the client shows its own example.
+          properties:
+            song:
+              type: string
+              description: A song title, e.g. `sky kisses`.
+            phrase:
+              type: string
+              description: Words in quotes, which keeps them together, e.g. `"gilberto gil"`.
+            without:
+              type: string
+              description: NOT leaves something out, e.g. `james brown NOT funky`.
+            either:
+              type: string
+              description: OR takes either one, e.g. `"oakley hall" OR "kedr livanskiy"`.
+            label:
+              type: string
+              description: '`label:` searches labels, e.g. `label:merge`.'
 
     # ===================
     # Flowsheet V2 Types (Discriminated Union)
@@ -17254,6 +17288,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LibraryQueryResponse'
+
+  /library/search-examples:
+    get:
+      x-wxyc-service: backend-service
+      summary: The day's example catalog searches
+      description: |
+        Example searches picked from what DJs have played recently, one for each
+        thing the search can do. The set is the same for every caller until it
+        changes at 6:00 AM America/New_York. A line with no good pick is absent,
+        and the client shows its own example.
+      # catalog: read, like the other catalog reads
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The examples for the current station day
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibrarySearchExamplesResponse'
+        '401':
+          description: No bearer token
+        '403':
+          description: 'Caller lacks the `catalog: read` permission'
 
   /library/catalog:
     get:
