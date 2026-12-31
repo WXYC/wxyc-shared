@@ -229,7 +229,7 @@ describe('OpenAPI Specification', () => {
     // move filed the assertion under a ticket that didn't bump anything. It
     // lives here permanently now; update the literal, leave the location.
     it('pins info.version to the released contract version', () => {
-      expect(spec.info.version).toBe('12.24.0');
+      expect(spec.info.version).toBe('12.25.0');
     });
 
     it('says setting a citation withdraws a pending request on IntakeItemPatch (WXYC/Backend-Service#3383)', () => {
@@ -1221,6 +1221,47 @@ describe('OpenAPI Specification', () => {
       'MetadataFetchResponse',
     ])('does not define %s', (name) => {
       expect(spec.components.schemas).not.toHaveProperty(name);
+    });
+  });
+
+  describe('GET /library/search-examples (#806)', () => {
+    it('serves LibrarySearchExamplesResponse from the Backend-Service behind BearerAuth', () => {
+      const path = spec.paths['/library/search-examples'] as {
+        get?: {
+          'x-wxyc-service'?: string;
+          security?: unknown[];
+          responses?: Record<string, { content?: Record<string, { schema?: { $ref?: string } }> }>;
+        };
+      };
+      expect(path?.get).toBeDefined();
+      expect(path.get!['x-wxyc-service']).toBe('backend-service');
+      expect(path.get!.security).toEqual([{ BearerAuth: [] }]);
+      expect(Object.keys(path.get!.responses ?? {}).sort()).toEqual(['200', '401', '403']);
+      expect(path.get!.responses!['200']!.content?.['application/json']?.schema?.$ref).toBe(
+        '#/components/schemas/LibrarySearchExamplesResponse'
+      );
+    });
+
+    it('requires exactly date and examples, and every example line is an optional string', () => {
+      const schema = spec.components.schemas.LibrarySearchExamplesResponse as {
+        required?: string[];
+        properties?: Record<
+          string,
+          { type?: string; format?: string; required?: string[]; properties?: Record<string, { type?: string }> }
+        >;
+      };
+      expect(schema).toBeDefined();
+      expect([...(schema.required ?? [])].sort()).toEqual(['date', 'examples']);
+      expect(schema.properties?.date).toMatchObject({ type: 'string', format: 'date' });
+
+      const examples = schema.properties?.examples;
+      expect(examples?.type).toBe('object');
+      expect(examples?.required).toBeUndefined();
+      const lines = Object.entries(examples?.properties ?? {});
+      expect(lines.map(([name]) => name).sort()).toEqual(['either', 'label', 'phrase', 'song', 'without']);
+      for (const [name, line] of lines) {
+        expect(line.type, name).toBe('string');
+      }
     });
   });
 
