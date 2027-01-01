@@ -2888,6 +2888,26 @@ describe('OpenAPI Specification', () => {
       });
     }
 
+    it('Rotation exposes optional nullable artwork_url and optional discogsUnavailable fields (BS#4019)', () => {
+      const artwork = propertyOf('Rotation', 'artwork_url') as SchemaProp | undefined;
+      expect(artwork).toBeDefined();
+      expect(artwork?.type).toBe('string');
+      expect(artwork?.nullable).toBe(true);
+      expect(requiredKeysOf('Rotation')).not.toContain('artwork_url');
+
+      const flag = propertyOf('Rotation', 'discogsUnavailable') as SchemaProp | undefined;
+      expect(flag).toBeDefined();
+      expect(flag?.type).toBe('boolean');
+      expect(flag?.nullable).toBeUndefined();
+      expect(requiredKeysOf('Rotation')).not.toContain('discogsUnavailable');
+
+      const note = propertyOf('Rotation', 'discogsUnavailableNote') as SchemaProp | undefined;
+      expect(note).toBeDefined();
+      expect(note?.type).toBe('string');
+      expect(note?.nullable).toBe(true);
+      expect(requiredKeysOf('Rotation')).not.toContain('discogsUnavailableNote');
+    });
+
     it('GET /library/rotation gains a status query param defaulting to active', () => {
       const get = (
         spec.paths['/library/rotation'] as Record<string, Record<string, unknown>>
