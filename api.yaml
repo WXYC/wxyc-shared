@@ -6175,6 +6175,31 @@ components:
           description: >
             `library.plays`. Null on an uncatalogued row for the same reason
             as `id`.
+        artwork_url:
+          type: string
+          nullable: true
+          description: >
+            `library.artwork_url` — album cover URL from Discogs. Null on an
+            uncatalogued row (no `library` row to join), when artwork has not
+            been fetched yet, or when the MD-set `discogsUnavailable` flag is
+            true (withheld server-side so no consumer renders untrusted Discogs
+            artwork).
+        discogsUnavailable:
+          type: boolean
+          description: >-
+            MD-set "not on Discogs" marker from `library.discogs_unavailable`,
+            matching `Album.discogsUnavailable` and
+            `FlowsheetV2TrackEntry.discogsUnavailable` (deliberately camelCase
+            among snake_case siblings). Absent — never `null` and never
+            `false`-by-default — on an uncatalogued rotation row (`album_id IS
+            NULL`).
+        discogsUnavailableNote:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: >-
+            Optional free-text reason for `discogsUnavailable`, emitted
+            independently when non-null.
         legacy_release_id:
           type: integer
           nullable: true
