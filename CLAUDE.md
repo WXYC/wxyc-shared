@@ -114,13 +114,23 @@ Use `Authorization` enum for numeric comparisons, branded types (`RoleAuthorized
 
 ## Publishing
 
-Published to GitHub Packages on version tags:
-```bash
-npm version patch|minor|major
-git push origin main --tags
-```
+Published to GitHub Packages on version tags. The version bump lands by PR, like any other change; never push it straight to `main`. Several services install this package, and a PR runs the checks before anything is published.
 
-The `.github/workflows/publish.yml` workflow handles the rest.
+1. On a branch, raise the version without tagging, and commit `package.json` and `package-lock.json` as `chore(release): @wxyc/shared vX.Y.Z`:
+   ```bash
+   npm version patch|minor|major --no-git-tag-version
+   ```
+2. Open a PR and rebase-merge it once the checks are green.
+3. Tag the commit that landed on `main`, and push only that tag:
+   ```bash
+   git fetch origin
+   git tag -a vX.Y.Z -m vX.Y.Z "$(gh pr view <number> --json mergeCommit --jq .mergeCommit.oid)"
+   git push origin vX.Y.Z
+   ```
+
+Don't tag the branch commit: a rebase-merge gives it a new hash, so the tag would point at a commit that is not on `main`.
+
+Pushing the tag is what publishes. `.github/workflows/publish.yml` builds, tests and publishes from it.
 
 ## Code Generation
 
